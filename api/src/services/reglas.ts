@@ -49,7 +49,7 @@ export function faltantesDeStock(lineas: LineaPedido[], productos: ProductoDispo
     if (!producto) {
       throw new Error(`Producto ${linea.productoId} no cargado`)
     }
-    return linea.cantidad >= producto.stock
+    return linea.cantidad > producto.stock
       ? [{ productoId: producto.id, nombre: producto.nombre, pedido: linea.cantidad, disponible: producto.stock }]
       : []
   })
