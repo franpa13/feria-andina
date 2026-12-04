@@ -62,6 +62,12 @@ Copiá `.env.example` como `api/.env` solo si querés cambiar algo:
 
 Node no lee `api/.env` solo. Para usarlo: `cd api && node --env-file=.env --import tsx src/index.ts`, o exportá las variables en tu terminal.
 
+### Problemas comunes
+
+- **La API no arranca y no muestra nada:** la base embebida (`api/.pgdata`) admite **un solo proceso a la vez**. Si ya tenés `npm run dev:api` o `npm start` corriendo en otra terminal, cerralo primero.
+- **`EADDRINUSE: address already in use :::3001`:** otro proceso usa el puerto. Cerralo o cambiá `PORT`.
+- **Quiero empezar con datos limpios:** `npm run db:reset` (con la API apagada).
+
 ## Comandos
 
 Todos se corren desde la raíz:
