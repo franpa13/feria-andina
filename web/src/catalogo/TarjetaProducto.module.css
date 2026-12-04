@@ -1,0 +1,37 @@
+.tarjeta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 1rem;
+  background: var(--color-tarjeta);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio);
+}
+
+.nombre {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.precio {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--color-acento-oscuro);
+}
+
+.stock {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--color-suave);
+}
+
+.sinStock {
+  composes: stock;
+  color: var(--color-acento);
+  font-weight: 600;
+}
+
+.agotado {
+  opacity: 0.7;
+}
