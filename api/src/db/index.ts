@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { PGlite } from '@electric-sql/pglite'
 import pg from 'pg'
 
-export type Parametro = string | number | boolean | null
+export type Parametro = string | number | boolean | null | number[]
 
 export interface Consultor {
   query<T>(texto: string, parametros?: Parametro[]): Promise<{ rows: T[] }>
