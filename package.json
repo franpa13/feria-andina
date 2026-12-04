@@ -1,6 +1,6 @@
 {
   "name": "feria-andina",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "Marketplace de cooperativas andinas: catálogo, pedidos y panel de ventas.",
@@ -17,7 +17,10 @@
     "build": "npm run build -w web",
     "start": "npm run build -w web && npm run start -w api",
     "lint": "eslint . && npm run typecheck -w api && npm run typecheck -w web",
-    "test": "npm test -w api && npm test -w web"
+    "test": "npm test -w api && npm test -w web",
+    "check": "npm run lint && npm test",
+    "db:reset": "npm run db:reset -w api",
+    "coverage": "npm run coverage -w api"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
