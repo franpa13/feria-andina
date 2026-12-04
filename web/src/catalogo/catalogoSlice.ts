@@ -45,6 +45,10 @@ const catalogoSlice = createSlice({
       .addCase(cargarCooperativas.fulfilled, (state, action) => {
         state.cooperativas = action.payload
       })
+      .addCase(cargarCooperativas.rejected, (state, action) => {
+        state.estado = 'error'
+        state.error = `No se pudieron cargar las cooperativas: ${action.error.message ?? 'error desconocido'}`
+      })
       .addCase(cargarProductos.pending, (state, action) => {
         state.estado = 'cargando'
         state.error = null
