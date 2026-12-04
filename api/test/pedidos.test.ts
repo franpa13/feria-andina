@@ -119,6 +119,16 @@ describe('POST /api/pedidos', () => {
     expect(respuesta.status).toBe(422)
   })
 
+  it('responde 404 si la cooperativa no existe', async () => {
+    const respuesta = await request(app)
+      .post('/api/pedidos')
+      .set(compradora)
+      .send({ cooperativaId: 999999, items: [{ productoId: poncho, cantidad: 1 }] })
+
+    expect(respuesta.status).toBe(404)
+    expect(respuesta.body.error).toBe('La cooperativa no existe')
+  })
+
   it('responde 401 sin sesión y 403 si quien pide es una cooperativa', async () => {
     const cuerpo = { cooperativaId: tejedoras, items: [{ productoId: poncho, cantidad: 1 }] }
 
