@@ -63,8 +63,40 @@ describe('POST /api/auth/login', () => {
     }
   })
 
+  it('bloquea el login con 429 después de 5 intentos fallidos seguidos para el mismo email', async () => {
+    const appAislada = crearApp(db, firmaDeTest)
+    for (let i = 0; i < 5; i++) {
+      const fallido = await request(appAislada).post('/api/auth/login').send({ email: 'tej@test', contrasena: `mala-${i}` })
+      expect(fallido.status).toBe(401)
+    }
+
+    const bloqueado = await request(appAislada).post('/api/auth/login').send({ email: 'tej@test', contrasena: 'correcta' })
+    expect(bloqueado.status).toBe(429)
+    expect(bloqueado.body.error).toMatch(/Demasiados intentos/)
+
+    // Otro email no queda bloqueado por los intentos sobre tej@test.
+    const otro = await request(appAislada).post('/api/auth/login').send({ email: 'nadie@test', contrasena: 'x' })
+    expect(otro.status).toBe(401)
+  })
+
   it('rechaza un token vencido', () => {
     const token = firmaDeTest.emitir({ usuarioId: 1, rol: 'comprador', cooperativaId: null }, 0)
     expect(firmaDeTest.verificar(token)).toBeNull()
+  })
+})
+
+describe('LimiteIntentos', () => {
+  it('desbloquea cuando pasan los 15 minutos y un éxito borra los fallos', async () => {
+    const { LimiteIntentos, BLOQUEO_MS } = await import('../src/auth/limiteIntentos')
+    const limite = new LimiteIntentos()
+    for (let i = 0; i < 5; i++) limite.registrarFallo('a', 1000)
+
+    expect(limite.estaBloqueado('a', 1000)).toBe(true)
+    expect(limite.estaBloqueado('a', 1000 + BLOQUEO_MS + 1)).toBe(false)
+
+    limite.registrarFallo('b')
+    limite.registrarExito('b')
+    for (let i = 0; i < 4; i++) limite.registrarFallo('b')
+    expect(limite.estaBloqueado('b')).toBe(false)
   })
 })
