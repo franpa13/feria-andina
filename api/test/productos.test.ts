@@ -69,6 +69,13 @@ describe('GET /api/productos', () => {
     expect(respuesta.body).toEqual({ error: 'cooperativaId está fuera de rango' })
   })
 
+  it('responde 400 de formato (no de "obligatorio") si cooperativaId viene repetido', async () => {
+    const respuesta = await request(app).get('/api/productos?cooperativaId=1&cooperativaId=2')
+
+    expect(respuesta.status).toBe(400)
+    expect(respuesta.body).toEqual({ error: 'cooperativaId tiene que ser un entero positivo' })
+  })
+
   it('responde 400 si la página no es válida', async () => {
     const respuesta = await request(app).get('/api/productos').query({ cooperativaId: tejedoras, pagina: 0 })
 
