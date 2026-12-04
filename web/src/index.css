@@ -1,0 +1,46 @@
+:root {
+  --color-fondo: #faf6f0;
+  --color-texto: #2b2118;
+  --color-suave: #6f6258;
+  --color-acento: #b4442b;
+  --color-acento-oscuro: #8c3220;
+  --color-borde: #e4d8c8;
+  --color-tarjeta: #ffffff;
+  --color-ok: #2f7d4a;
+  --radio: 10px;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--color-texto);
+  background: var(--color-fondo);
+  line-height: 1.5;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+.contenedor {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.2;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+input,
+select,
+textarea {
+  font: inherit;
+}
