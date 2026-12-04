@@ -10,7 +10,7 @@ const db = url
   ? await crearDbPostgres(url)
   : await crearDbEmbebida(fileURLToPath(new URL('../.pgdata', import.meta.url)))
 
-if (await sembrarSiVacia(db)) {
+if (process.env.NODE_ENV !== 'production' && (await sembrarSiVacia(db))) {
   console.info('Base vacía: se cargaron los datos de demo.')
 }
 
