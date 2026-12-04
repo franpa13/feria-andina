@@ -55,21 +55,29 @@ async function adjuntarItems(db: Consultor, filas: FilaPedido[]): Promise<Pedido
   }))
 }
 
-/** Condición de propiedad: cada rol ve solo lo suyo. */
-function filtroDeSesion(sesion: Sesion): { condicion: string; valor: number } {
-  return sesion.rol === 'cooperativa'
-    ? { condicion: 'p.cooperativa_id = $1', valor: sesion.cooperativaId ?? -1 }
-    : { condicion: 'p.comprador_id = $1', valor: sesion.usuarioId }
+/** De quién son los pedidos que se pueden ver o tocar: una cooperativa o un comprador. */
+export type Alcance = { cooperativaId: number } | { compradorId: number }
+
+export function alcanceDeSesion(sesion: Sesion): Alcance {
+  return sesion.rol === 'cooperativa' && sesion.cooperativaId !== null
+    ? { cooperativaId: sesion.cooperativaId }
+    : { compradorId: sesion.usuarioId }
 }
 
-export async function listarPedidos(db: Db, sesion: Sesion): Promise<Pedido[]> {
-  const { condicion, valor } = filtroDeSesion(sesion)
+function condicionDe(alcance: Alcance): { condicion: string; valor: number } {
+  return 'cooperativaId' in alcance
+    ? { condicion: 'p.cooperativa_id = $1', valor: alcance.cooperativaId }
+    : { condicion: 'p.comprador_id = $1', valor: alcance.compradorId }
+}
+
+export async function listarPedidos(db: Db, alcance: Alcance): Promise<Pedido[]> {
+  const { condicion, valor } = condicionDe(alcance)
   const { rows } = await db.query<FilaPedido>(`${SELECT_PEDIDOS} WHERE ${condicion} ORDER BY p.id DESC LIMIT 200`, [valor])
   return adjuntarItems(db, rows)
 }
 
-export async function obtenerPedido(db: Consultor, sesion: Sesion, id: number): Promise<Pedido> {
-  const { condicion, valor } = filtroDeSesion(sesion)
+export async function obtenerPedido(db: Consultor, alcance: Alcance, id: number): Promise<Pedido> {
+  const { condicion, valor } = condicionDe(alcance)
   const { rows } = await db.query<FilaPedido>(`${SELECT_PEDIDOS} WHERE ${condicion} AND p.id = $2`, [valor, id])
   // 404 y no 403: no confirmamos que exista un pedido ajeno.
   if (!rows[0]) throw new ErrorApi(404, 'Pedido no encontrado')
@@ -116,11 +124,10 @@ export async function crearPedido(db: Db, compradorId: number, nuevo: NuevoPedid
     }
     return pedidoId
   })
-  return obtenerPedido(db, { usuarioId: compradorId, rol: 'comprador', cooperativaId: null }, id)
+  return obtenerPedido(db, { compradorId }, id)
 }
 
 export async function cambiarEstado(db: Db, cooperativaId: number, id: number, nuevo: EstadoPedido): Promise<Pedido> {
-  const sesion: Sesion = { usuarioId: 0, rol: 'cooperativa', cooperativaId }
   await db.transaccion(async (tx) => {
     const { rows } = await tx.query<{ estado: EstadoPedido }>(
       'SELECT estado FROM pedidos WHERE id = $1 AND cooperativa_id = $2 FOR UPDATE',
@@ -139,5 +146,5 @@ export async function cambiarEstado(db: Db, cooperativaId: number, id: number, n
     }
     await tx.query('UPDATE pedidos SET estado = $1, actualizado_en = now() WHERE id = $2', [nuevo, id])
   })
-  return obtenerPedido(db, sesion, id)
+  return obtenerPedido(db, { cooperativaId }, id)
 }

@@ -2,7 +2,7 @@ import { Router } from 'express'
 import type { FirmaSesiones } from '../auth/sesion'
 import type { Db } from '../db'
 import { cooperativaDe, requerirSesion, sesionDe } from '../middlewares/autenticar'
-import { cambiarEstado, crearPedido, listarPedidos, obtenerPedido } from '../services/pedidos.service'
+import { alcanceDeSesion, cambiarEstado, crearPedido, listarPedidos, obtenerPedido } from '../services/pedidos.service'
 import { enteroPositivo } from '../validations/comunes'
 import { validarCambioEstado, validarNuevoPedido } from '../validations/pedidos.validation'
 
@@ -16,12 +16,12 @@ export function rutasPedidos(db: Db, firma: FirmaSesiones): Router {
   })
 
   rutas.get('/pedidos', requerirSesion(firma), async (solicitud, respuesta) => {
-    respuesta.json(await listarPedidos(db, sesionDe(solicitud)))
+    respuesta.json(await listarPedidos(db, alcanceDeSesion(sesionDe(solicitud))))
   })
 
   rutas.get('/pedidos/:id', requerirSesion(firma), async (solicitud, respuesta) => {
     const id = enteroPositivo(solicitud.params.id, 'id')
-    respuesta.json(await obtenerPedido(db, sesionDe(solicitud), id))
+    respuesta.json(await obtenerPedido(db, alcanceDeSesion(sesionDe(solicitud)), id))
   })
 
   rutas.patch('/pedidos/:id/estado', requerirSesion(firma, 'cooperativa'), async (solicitud, respuesta) => {
