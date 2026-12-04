@@ -3,6 +3,9 @@ import type { FiltroProductos } from '../validations/productos.validation'
 
 export const PRODUCTOS_POR_PAGINA = 20
 
+/** Un solo lugar para "qué productos ve el comprador": la página y el total no pueden divergir. */
+const FILTRO_CATALOGO = 'cooperativa_id = $1 AND activo'
+
 /** Solo las columnas que usa el catálogo del front. */
 export interface ProductoCatalogo {
   id: number
@@ -25,13 +28,13 @@ export async function listarProductos(db: Consultor, filtro: FiltroProductos): P
     db.query<ProductoCatalogo>(
       `SELECT id, nombre, precio_centavos AS "precioCentavos", stock
          FROM productos
-        WHERE cooperativa_id = $1 AND activo
+        WHERE ${FILTRO_CATALOGO}
         ORDER BY nombre, id
         LIMIT $2 OFFSET $3`,
       [filtro.cooperativaId, PRODUCTOS_POR_PAGINA, desplazamiento],
     ),
     db.query<{ total: number }>(
-      'SELECT count(*)::int AS total FROM productos WHERE cooperativa_id = $1 AND activo',
+      `SELECT count(*)::int AS total FROM productos WHERE ${FILTRO_CATALOGO}`,
       [filtro.cooperativaId],
     ),
   ])
