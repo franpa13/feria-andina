@@ -1,6 +1,7 @@
 import { combineReducers, configureStore } from '@reduxjs/toolkit'
+import catalogo from '../catalogo/catalogoSlice'
 
-export const reducerRaiz = combineReducers({})
+export const reducerRaiz = combineReducers({ catalogo })
 
 export function crearStore(estadoInicial?: Partial<ReturnType<typeof reducerRaiz>>) {
   return configureStore({ reducer: reducerRaiz, preloadedState: estadoInicial })
