@@ -1,0 +1,324 @@
+openapi: 3.1.0
+info:
+  title: Feria Andina API
+  version: 0.3.0
+  description: |
+    API del marketplace de cooperativas de la Quebrada.
+    Todos los errores responden `{ "error": "mensaje" }`. El dinero va siempre en centavos enteros.
+servers:
+  - url: http://localhost:3001/api
+    description: Desarrollo
+tags:
+  - name: Salud
+  - name: Auth
+  - name: Catálogo
+  - name: Pedidos
+paths:
+  /salud:
+    get:
+      tags: [Salud]
+      summary: Estado de la API y de la base
+      responses:
+        '200':
+          description: La API y la base responden
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  estado: { type: string, const: ok }
+        '500': { $ref: '#/components/responses/ErrorInterno' }
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Iniciar sesión
+      description: Después de 5 intentos fallidos seguidos para un email, se bloquea 15 minutos.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, contrasena]
+              properties:
+                email: { type: string, format: email, example: comprador@feria.test }
+                contrasena: { type: string, example: feria1234 }
+      responses:
+        '200':
+          description: Sesión iniciada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token: { type: string }
+                  usuario: { $ref: '#/components/schemas/Usuario' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '429':
+          description: Demasiados intentos fallidos
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /auth/yo:
+    get:
+      tags: [Auth]
+      summary: Usuario de la sesión
+      security: [{ sesion: [] }]
+      responses:
+        '200':
+          description: Usuario
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Usuario' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+
+  /cooperativas:
+    get:
+      tags: [Catálogo]
+      summary: Listar cooperativas
+      responses:
+        '200':
+          description: Cooperativas ordenadas por nombre
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Cooperativa' }
+
+  /productos:
+    get:
+      tags: [Catálogo]
+      summary: Catálogo de una cooperativa
+      description: Solo productos activos, ordenados por nombre, de a 20 por página.
+      parameters:
+        - name: cooperativaId
+          in: query
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 2147483647 }
+        - name: pagina
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, default: 1 }
+      responses:
+        '200':
+          description: Página de productos
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  productos:
+                    type: array
+                    items: { $ref: '#/components/schemas/ProductoCatalogo' }
+                  pagina: { type: integer }
+                  porPagina: { type: integer, const: 20 }
+                  total: { type: integer }
+        '400': { $ref: '#/components/responses/Invalido' }
+
+  /pedidos:
+    post:
+      tags: [Pedidos]
+      summary: Crear un pedido (comprador)
+      description: |
+        El total lo calcula el servidor con los precios de la base: si el cliente manda un total, se ignora.
+        El stock se descuenta en la misma transacción.
+      security: [{ sesion: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NuevoPedido' }
+      responses:
+        '201':
+          description: Pedido creado
+          headers:
+            Location:
+              schema: { type: string, example: /api/pedidos/41 }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Pedido' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409':
+          description: No hay stock suficiente para alguna línea
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: 'No hay stock suficiente (Poncho: pediste 4, hay 3)' }
+        '422':
+          description: Algún producto no existe, no está activo o es de otra cooperativa
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+    get:
+      tags: [Pedidos]
+      summary: Mis pedidos
+      description: El comprador ve los que hizo; la cooperativa, los que recibió. Hasta 200, del más nuevo al más viejo.
+      security: [{ sesion: [] }]
+      responses:
+        '200':
+          description: Pedidos
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Pedido' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+
+  /pedidos/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Pedidos]
+      summary: Un pedido propio
+      security: [{ sesion: [] }]
+      responses:
+        '200':
+          description: Pedido
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Pedido' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+
+  /pedidos/{id}/estado:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      tags: [Pedidos]
+      summary: Avanzar el estado (cooperativa dueña)
+      description: Solo se avanza de a un paso, `recibido → preparado → entregado`. Una cooperativa ajena recibe 404.
+      security: [{ sesion: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [estado]
+              properties:
+                estado: { $ref: '#/components/schemas/EstadoPedido' }
+      responses:
+        '200':
+          description: Pedido actualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Pedido' }
+        '400': { $ref: '#/components/responses/Invalido' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '409':
+          description: Transición no permitida
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+components:
+  securitySchemes:
+    sesion:
+      type: http
+      scheme: bearer
+      description: Token que devuelve `/auth/login`. Dura 8 horas.
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, minimum: 1 }
+  responses:
+    Invalido:
+      description: Datos inválidos
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NoAutenticado:
+      description: Falta la sesión o no es válida
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    SinPermiso:
+      description: El rol no permite esta acción
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NoEncontrado:
+      description: No existe o no es tuyo
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    ErrorInterno:
+      description: Error inesperado (el detalle queda en el log del servidor)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+    Usuario:
+      type: object
+      properties:
+        id: { type: integer }
+        email: { type: string }
+        nombre: { type: string }
+        rol: { type: string, enum: [cooperativa, comprador] }
+        cooperativaId: { type: [integer, 'null'] }
+    Cooperativa:
+      type: object
+      properties:
+        id: { type: integer }
+        nombre: { type: string }
+        localidad: { type: string }
+    ProductoCatalogo:
+      type: object
+      properties:
+        id: { type: integer }
+        nombre: { type: string }
+        precioCentavos: { type: integer, example: 8500000 }
+        stock: { type: integer, minimum: 0 }
+    EstadoPedido:
+      type: string
+      enum: [recibido, preparado, entregado]
+    NuevoPedido:
+      type: object
+      required: [cooperativaId, items]
+      properties:
+        cooperativaId: { type: integer, minimum: 1 }
+        items:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: object
+            required: [productoId, cantidad]
+            properties:
+              productoId: { type: integer, minimum: 1 }
+              cantidad: { type: integer, minimum: 1, maximum: 999 }
+    Pedido:
+      type: object
+      properties:
+        id: { type: integer }
+        cooperativaId: { type: integer }
+        cooperativa: { type: string }
+        comprador: { type: string }
+        estado: { $ref: '#/components/schemas/EstadoPedido' }
+        totalCentavos: { type: integer }
+        creadoEn: { type: string, format: date-time }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              productoId: { type: integer }
+              nombre: { type: string }
+              cantidad: { type: integer }
+              precioUnitarioCentavos: { type: integer }
