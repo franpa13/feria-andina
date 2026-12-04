@@ -85,44 +85,60 @@ export async function obtenerPedido(db: Consultor, alcance: Alcance, id: number)
   return pedido!
 }
 
+/** Bloquea (FOR UPDATE) los productos del pedido para que dos compras simultáneas no vendan el mismo stock. */
+async function bloquearProductos(tx: Consultor, nuevo: NuevoPedido): Promise<ProductoDisponible[]> {
+  const cooperativa = await tx.query('SELECT 1 FROM cooperativas WHERE id = $1', [nuevo.cooperativaId])
+  if (cooperativa.rows.length === 0) throw new ErrorApi(404, 'La cooperativa no existe')
+
+  const ids = nuevo.items.map((i) => i.productoId)
+  const { rows } = await tx.query<ProductoDisponible>(
+    `SELECT id, nombre, stock, precio_centavos AS "precioCentavos"
+       FROM productos
+      WHERE id = ANY($1::int[]) AND cooperativa_id = $2 AND activo
+      FOR UPDATE`,
+    [ids, nuevo.cooperativaId],
+  )
+  if (rows.length !== ids.length) {
+    throw new ErrorApi(422, 'Algún producto no existe, no está activo o es de otra cooperativa')
+  }
+  return rows
+}
+
+function exigirStock(nuevo: NuevoPedido, productos: ProductoDisponible[]): void {
+  const faltantes = faltantesDeStock(nuevo.items, productos)
+  if (faltantes.length > 0) {
+    const detalle = faltantes.map((f) => `${f.nombre}: pediste ${f.pedido}, hay ${f.disponible}`).join('; ')
+    throw new ErrorApi(409, `No hay stock suficiente (${detalle})`)
+  }
+}
+
+async function registrarPedido(
+  tx: Consultor,
+  compradorId: number,
+  nuevo: NuevoPedido,
+  productos: ProductoDisponible[],
+): Promise<number> {
+  const { rows } = await tx.query<{ id: number }>(
+    `INSERT INTO pedidos (cooperativa_id, comprador_id, total_centavos) VALUES ($1, $2, $3) RETURNING id`,
+    [nuevo.cooperativaId, compradorId, totalEnCentavos(nuevo.items, productos)],
+  )
+  const pedidoId = rows[0]!.id
+  const precios = new Map(productos.map((p) => [p.id, p.precioCentavos]))
+  for (const item of nuevo.items) {
+    await tx.query(
+      `INSERT INTO pedido_items (pedido_id, producto_id, cantidad, precio_unitario_centavos) VALUES ($1, $2, $3, $4)`,
+      [pedidoId, item.productoId, item.cantidad, precios.get(item.productoId)!],
+    )
+    await tx.query('UPDATE productos SET stock = stock - $1 WHERE id = $2', [item.cantidad, item.productoId])
+  }
+  return pedidoId
+}
+
 export async function crearPedido(db: Db, compradorId: number, nuevo: NuevoPedido): Promise<Pedido> {
   const id = await db.transaccion(async (tx) => {
-    const cooperativa = await tx.query('SELECT 1 FROM cooperativas WHERE id = $1', [nuevo.cooperativaId])
-    if (cooperativa.rows.length === 0) throw new ErrorApi(404, 'La cooperativa no existe')
-
-    const ids = nuevo.items.map((i) => i.productoId)
-    // FOR UPDATE bloquea las filas hasta el COMMIT: dos pedidos simultáneos no venden el mismo stock.
-    const { rows: productos } = await tx.query<ProductoDisponible>(
-      `SELECT id, nombre, stock, precio_centavos AS "precioCentavos"
-         FROM productos
-        WHERE id = ANY($1::int[]) AND cooperativa_id = $2 AND activo
-        FOR UPDATE`,
-      [ids, nuevo.cooperativaId],
-    )
-    if (productos.length !== ids.length) {
-      throw new ErrorApi(422, 'Algún producto no existe, no está activo o es de otra cooperativa')
-    }
-
-    const faltantes = faltantesDeStock(nuevo.items, productos)
-    if (faltantes.length > 0) {
-      const detalle = faltantes.map((f) => `${f.nombre}: pediste ${f.pedido}, hay ${f.disponible}`).join('; ')
-      throw new ErrorApi(409, `No hay stock suficiente (${detalle})`)
-    }
-
-    const { rows } = await tx.query<{ id: number }>(
-      `INSERT INTO pedidos (cooperativa_id, comprador_id, total_centavos) VALUES ($1, $2, $3) RETURNING id`,
-      [nuevo.cooperativaId, compradorId, totalEnCentavos(nuevo.items, productos)],
-    )
-    const pedidoId = rows[0]!.id
-    const precios = new Map(productos.map((p) => [p.id, p.precioCentavos]))
-    for (const item of nuevo.items) {
-      await tx.query(
-        `INSERT INTO pedido_items (pedido_id, producto_id, cantidad, precio_unitario_centavos) VALUES ($1, $2, $3, $4)`,
-        [pedidoId, item.productoId, item.cantidad, precios.get(item.productoId)!],
-      )
-      await tx.query('UPDATE productos SET stock = stock - $1 WHERE id = $2', [item.cantidad, item.productoId])
-    }
-    return pedidoId
+    const productos = await bloquearProductos(tx, nuevo)
+    exigirStock(nuevo, productos)
+    return registrarPedido(tx, compradorId, nuevo, productos)
   })
   return obtenerPedido(db, { compradorId }, id)
 }
