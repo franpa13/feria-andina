@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import express from 'express'
 import type { Db } from './db'
 import { manejarErrores } from './middlewares/manejarErrores'
+import { rutasCatalogo } from './routes/productos.routes'
 
 const CARPETA_WEB = fileURLToPath(new URL('../../web/dist', import.meta.url))
 
@@ -16,6 +17,7 @@ export function crearApp(db: Db): express.Express {
     await db.query('SELECT 1')
     respuesta.json({ estado: 'ok' })
   })
+  api.use(rutasCatalogo(db))
   app.use('/api', api)
   app.use('/api', (_solicitud, respuesta) => {
     respuesta.status(404).json({ error: 'Ruta no encontrada' })
