@@ -6,39 +6,41 @@ Claude (agente con acceso al repo `feria-andina`). Como contexto usó `AGENTS.md
 
 ## Decisiones sobre el código de la IA
 
-### 1. Validar `cooperativaId` con `Number()` / `parseInt()`
-- Decisión: 🟡 ajustar
-- Por qué: `Number('1.5')`, `Number(' 3 ')` y `parseInt('3abc')` pasan como números válidos, y si la query trae `?cooperativaId=1&cooperativaId=2` Express entrega un array.
-- Qué cambié: la validación acepta solo un string que matchee `/^[1-9]\d{0,8}$/` (entero positivo, sin ceros a la izquierda y sin pasarse del rango de `INTEGER`). Sumé tests con `abc`, `0`, `-3`, `1.5`, un intento de inyección y el parámetro repetido.
-
-### 2. `SELECT *` en la consulta de productos
-- Decisión: 🔴 descartar
-- Por qué: devolvía `descripcion`, `cooperativa_id`, `activo` y `creado_en`, que el front no usa, y en snake_case.
-- Qué cambié: la consulta trae solo `id, nombre, precio_centavos AS "precioCentavos", stock`. El test verifica que la respuesta tenga exactamente esas 4 claves.
-
-### 3. No filtrar los productos inactivos
-- Decisión: 🟡 ajustar
-- Por qué: la primera versión listaba todo lo de la cooperativa, incluso lo dado de baja (`activo = false`).
-- Qué cambié: `WHERE cooperativa_id = $1 AND activo`, también en el `count(*)` para que el total de la paginación cierre. Hay un producto inactivo y uno de otra cooperativa en los datos del test.
-
-### 4. Paginación con `LIMIT`/`OFFSET` interpolados en el string
-- Decisión: 🟡 ajustar
-- Por qué: aunque los valores ya estaban validados, `AGENTS.md` pide consultas parametrizadas siempre.
-- Qué cambié: `LIMIT $2 OFFSET $3`. Agregué `ORDER BY nombre, id`: sin orden estable, la paginación puede repetir o saltear productos entre páginas.
-
-### 5. El precio en el front como `precio / 100 + ' $'`
-- Decisión: 🔴 descartar
-- Por qué: mostraba `85000 $` sin separadores ni centavos.
-- Qué cambié: `formatearPesos` usa `Intl.NumberFormat('es-AR', { currency: 'ARS' })` y solo convierte al mostrar; en el estado sigue todo en centavos.
-
-### 6. Mutar el estado dentro de `createSlice` (`estado.productos = …`)
+### 1. Validar `cooperativaId` y `pagina` con regex de entero positivo
 - Decisión: 🟢 aceptar
-- Por qué: parece un error, pero Redux Toolkit usa Immer y esas "mutaciones" generan un estado nuevo. Lo dejé.
+- Por qué: la alternativa obvia, `Number()` o `parseInt()`, deja pasar `'1.5'`, `' 3 '` o `'3abc'`, y si la query viene repetida (`?cooperativaId=1&cooperativaId=2`) Express entrega un array. La regex `/^[1-9]\d{0,8}$/` solo acepta un string con un entero positivo que entra en `INTEGER`.
+- Qué cambié: nada en el código; verifiqué que los tests cubran `abc`, `0`, `-3`, `1.5`, un intento de inyección y el parámetro repetido.
 
-### 7. `useEffect` sin cancelar el pedido
+### 2. Traer solo las columnas que usa el front
+- Decisión: 🟢 aceptar
+- Por qué: la consulta trae `id, nombre, precio_centavos AS "precioCentavos", stock` en vez de `SELECT *`, así no expone `cooperativa_id`, `activo` ni `creado_en`.
+- Qué cambié: nada; el test verifica que la respuesta tenga exactamente esas 4 claves.
+
+### 3. Filtrar los productos inactivos y ordenar la paginación
 - Decisión: 🟡 ajustar
-- Por qué: si cambia la cooperativa o se desmonta el componente, podía llegar una respuesta vieja.
-- Qué cambié: guardo la promesa del thunk y llamo a `abort()` en el cleanup; en `rejected` ignoro los abortos para no mostrar un error falso.
+- Por qué: la consigna no dice nada de `activo`, pero un producto dado de baja no tiene que aparecer en el catálogo. Además, sin `ORDER BY` estable la paginación puede repetir o saltear productos.
+- Qué cambié: `AND activo` también en el `count(*)` (si no, el total no cierra con lo que se lista), y `ORDER BY nombre, id`. En los datos del test hay un producto inactivo y uno de otra cooperativa.
+
+### 4. `SELECT` y `count(*)` en paralelo con `Promise.all`, fuera de una transacción
+- Decisión: 🟡 ajustar (queda anotado)
+- Por qué: si alguien da de alta un producto entre las dos consultas, el total puede no coincidir con la página. Para un catálogo el desfase de uno no rompe nada, así que lo dejé así y lo anoté para el code review del M4.
+- Qué cambié: nada en el código.
+
+### 5. Formatear el precio con `Intl.NumberFormat('es-AR', { currency: 'ARS' })`
+- Decisión: 🟢 aceptar
+- Por qué: en el estado todo sigue en centavos enteros y recién se convierte al mostrar. Sumé un test con centavos sueltos (`380050` → `$ 3.800,50`).
+
+### 6. "Mutar" el estado dentro de `createSlice` (`estado.productos = …`)
+- Decisión: 🟢 aceptar
+- Por qué: parece un error, pero Redux Toolkit usa Immer y esas asignaciones generan un estado nuevo.
+
+### 7. Cancelar el pedido en el cleanup del `useEffect`
+- Decisión: 🟢 aceptar
+- Por qué: si cambia la cooperativa o se desmonta el componente, una respuesta vieja podría pisar el estado. El thunk se aborta en el cleanup y el `rejected` ignora los abortos para no mostrar un error falso (con `StrictMode` en desarrollo se ve un pedido cancelado en Network, y es esperable).
+
+### 8. El catálogo no tiene controles de paginación
+- Decisión: 🔴 descartar como está (pendiente)
+- Por qué: la API pagina de a 20 pero el front siempre pide la página 1. Con las cooperativas de demo alcanza, pero queda como deuda para la próxima iteración.
 
 ## Prueba de los tests
 
