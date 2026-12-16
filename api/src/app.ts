@@ -5,6 +5,7 @@ import type { Db } from './db'
 import { manejarErrores } from './middlewares/manejarErrores'
 import { crearRouterPedidos } from './routes/pedidos.routes'
 import { crearRouterProductos } from './routes/productos.routes'
+import { crearRouterSalud } from './routes/salud.routes'
 
 const CARPETA_WEB = fileURLToPath(new URL('../../web/dist', import.meta.url))
 
@@ -14,10 +15,7 @@ export function crearApp(db: Db): express.Express {
   app.use(express.json({ limit: '100kb' }))
 
   const api = express.Router()
-  api.get('/salud', async (_solicitud, respuesta) => {
-    await db.query('SELECT 1')
-    respuesta.json({ estado: 'ok' })
-  })
+  api.use('/salud', crearRouterSalud(db))
   api.use('/productos', crearRouterProductos(db))
   api.use('/pedidos', crearRouterPedidos(db))
   app.use('/api', api)
