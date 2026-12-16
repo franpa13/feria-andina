@@ -1,17 +1,11 @@
 import { ErrorApi } from '../errors/ErrorApi'
+import { leerEnteroPositivo } from './comunes'
 
 export const PRODUCTOS_POR_PAGINA = 20
 
 export interface FiltroProductos {
   cooperativaId: number
   pagina: number
-}
-
-const ENTERO_POSITIVO = /^[1-9]\d{0,8}$/
-
-function leerEnteroPositivo(valor: unknown): number | null {
-  if (typeof valor !== 'string' || !ENTERO_POSITIVO.test(valor)) return null
-  return Number(valor)
 }
 
 /** Valida la query de GET /api/productos. Lanza 400 con un mensaje claro si algo no cierra. */

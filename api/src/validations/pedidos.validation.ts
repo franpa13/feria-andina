@@ -1,4 +1,5 @@
 import { ErrorApi } from '../errors/ErrorApi'
+import { esEnteroPositivo, esObjeto } from './comunes'
 
 export const MAX_ITEMS = 50
 export const MAX_CANTIDAD = 999
@@ -12,14 +13,6 @@ export interface CrearPedidoEntrada {
   cooperativaId: number
   compradorId: number
   items: ItemSolicitado[]
-}
-
-function esEnteroPositivo(valor: unknown): valor is number {
-  return typeof valor === 'number' && Number.isSafeInteger(valor) && valor > 0
-}
-
-function esObjeto(valor: unknown): valor is Record<string, unknown> {
-  return typeof valor === 'object' && valor !== null && !Array.isArray(valor)
 }
 
 /** Valida la forma del body de POST /api/pedidos. Junta todos los problemas en un solo mensaje. */
