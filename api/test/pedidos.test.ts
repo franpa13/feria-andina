@@ -100,6 +100,27 @@ describe('POST /api/pedidos', () => {
     expect(respuesta.status).toBe(404)
   })
 
+  it('responde 400 si un producto viene repetido o un ítem no es un objeto', async () => {
+    const respuesta = await request(app)
+      .post('/api/pedidos')
+      .send({
+        cooperativaId,
+        compradorId,
+        items: [{ productoId: ponchoId, cantidad: 1 }, { productoId: ponchoId, cantidad: 2 }, 'poncho'],
+      })
+    expect(respuesta.status).toBe(400)
+    expect(respuesta.body.error).toContain('items[1].productoId está repetido')
+    expect(respuesta.body.error).toContain('items[2].productoId')
+  })
+
+  it('responde 404 si el comprador no existe', async () => {
+    const respuesta = await request(app)
+      .post('/api/pedidos')
+      .send({ cooperativaId, compradorId: 9999, items: [{ productoId: ponchoId, cantidad: 1 }] })
+    expect(respuesta.status).toBe(404)
+    expect(respuesta.body).toEqual({ error: 'El comprador no existe' })
+  })
+
   it('responde 400 si el JSON está mal formado', async () => {
     const respuesta = await request(app).post('/api/pedidos').set('Content-Type', 'application/json').send('{"x":')
     expect(respuesta.status).toBe(400)
