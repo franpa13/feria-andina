@@ -1,5 +1,7 @@
 # API de pedidos · Feria Andina
 
+> ⚠️ Este es el **diseño del Módulo 2**. Lo implementado difiere en el formato de error (`{ "error": "mensaje" }`), los estados (`recibido`, `preparado`, `entregado`, que salen de `schema.sql`) y el comprador (`compradorId`). El contrato vigente es [`openapi.yaml`](openapi.yaml).
+
 Diseño aprobado a partir de una cadena de 4 prompts (ver `docs/bitacora-m2.md`). Es el insumo para implementar el backend en la clase en vivo 2.
 
 ## Alcance del MVP
