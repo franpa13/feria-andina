@@ -1,0 +1,16 @@
+.grilla {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 1rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.mensaje {
+  color: var(--color-suave);
+}
+
+.error {
+  color: var(--color-acento);
+}
