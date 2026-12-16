@@ -17,7 +17,9 @@
     "build": "npm run build -w web",
     "start": "npm run build -w web && npm run start -w api",
     "lint": "eslint . && npm run typecheck -w api && npm run typecheck -w web",
-    "test": "npm test -w api && npm test -w web"
+    "test": "npm test -w api && npm test -w web",
+    "check": "npm run lint && npm test",
+    "db:reset": "node -e \"require('node:fs').rmSync('api/.pgdata',{recursive:true,force:true});console.info('Base local borrada: se vuelve a sembrar al levantar la API.')\""
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
