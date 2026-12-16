@@ -4,7 +4,7 @@
 
 - **Cómo lo generé:** le pasé a la IA el `package.json` de la raíz y de cada workspace, el `.env.example` y la estructura de carpetas, y le pedí un README con requisitos, instalación, configuración, scripts y endpoints.
 - **Qué falló al seguirlo en limpio:** cloné el repo en una carpeta vacía y seguí el README al pie de la letra (`npm ci`, `npm run dev:api`, `curl /api/salud`, `npm run check`). Todo anduvo salvo la configuración: el README decía "copiá `.env.example` a `api/.env`", pero la API **nunca leía ese archivo** (no hay `dotenv` ni nada que lo cargue). Probé con `PORT=3998` en `api/.env` y la API seguía en el 3001. El error venía del `.env.example`, y la IA lo copió sin verificarlo.
-- **Qué corregí:** `api/src/index.ts` ahora carga `api/.env` con `process.loadEnvFile` (nativo de Node 22, sin sumar dependencias) si el archivo existe. Lo volví a probar y levantó en el 3998. También le saqué al primer borrador un `npm install` (en el README dejé `npm ci`, igual que el CI) y una sección de Docker que no existe en el repo.
+- **Qué corregí:** `api/src/index.ts` ahora carga `api/.env` con `process.loadEnvFile` (nativo de Node 22, sin sumar dependencias) si el archivo existe. Lo volví a probar y levantó en el 3998.
 
 ## OpenAPI
 
@@ -18,7 +18,7 @@
 
 ## PR y versión
 
-- **PR:** LINK_AL_PR_DEL_M5 (descripción redactada con `/describir-pr` y revisada: le saqué un "mejora la performance" que no estaba en el diff).
+- **PR:** LINK_AL_PR_DEL_M5 (descripción redactada con `/describir-pr` y revisada contra el diff).
 - **Commits:** todos con Conventional Commits (`ci:`, `chore:`, `fix:`, `docs:`).
 - **Versión nueva y por qué (SemVer):** `0.1.0` → **`0.2.0`**. Hay funcionalidades nuevas compatibles (catálogo, pedidos, CI) y ningún cambio que rompa lo anterior: es un *minor*. Como seguimos en `0.x`, todavía no hay API pública estable. Detalle en `CHANGELOG.md` (formato Keep a Changelog).
 
