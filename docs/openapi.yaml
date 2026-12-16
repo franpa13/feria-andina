@@ -1,0 +1,149 @@
+openapi: 3.1.0
+info:
+  title: API de Feria Andina
+  version: 0.2.0
+  description: Catálogo de productos de cooperativas andinas y pedidos. El dinero viaja siempre en centavos enteros.
+servers:
+  - url: http://localhost:3001/api
+    description: Desarrollo
+paths:
+  /salud:
+    get:
+      summary: Estado de la API y la base
+      responses:
+        '200':
+          description: La API y la base responden
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  estado: { type: string, const: ok }
+  /productos:
+    get:
+      summary: Productos activos de una cooperativa, paginados de a 20
+      parameters:
+        - name: cooperativaId
+          in: query
+          required: true
+          schema: { type: integer, minimum: 1 }
+        - name: pagina
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, default: 1 }
+      responses:
+        '200':
+          description: Página de productos ordenados por nombre
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaginaProductos' }
+        '400':
+          $ref: '#/components/responses/Error'
+  /pedidos:
+    post:
+      summary: Crea un pedido a una cooperativa y descuenta el stock
+      description: El total y los precios los calcula el servidor; si el cliente los manda, se ignoran.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CrearPedido' }
+            example:
+              cooperativaId: 1
+              compradorId: 3
+              items:
+                - { productoId: 1, cantidad: 2 }
+      responses:
+        '201':
+          description: Pedido creado
+          headers:
+            Location:
+              schema: { type: string, example: /api/pedidos/41 }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Pedido' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404':
+          description: La cooperativa o el comprador no existen
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: No hay stock suficiente de algún producto
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422':
+          description: Un producto no existe, está inactivo o es de otra cooperativa, o el total supera el máximo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+components:
+  responses:
+    Error:
+      description: Datos inválidos
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string, example: cooperativaId es obligatorio }
+    Producto:
+      type: object
+      required: [id, nombre, precioCentavos, stock]
+      properties:
+        id: { type: integer }
+        nombre: { type: string }
+        precioCentavos: { type: integer, minimum: 1 }
+        stock: { type: integer, minimum: 0 }
+    PaginaProductos:
+      type: object
+      required: [productos, pagina, porPagina, total]
+      properties:
+        productos:
+          type: array
+          items: { $ref: '#/components/schemas/Producto' }
+        pagina: { type: integer, minimum: 1 }
+        porPagina: { type: integer, const: 20 }
+        total: { type: integer, minimum: 0 }
+    CrearPedido:
+      type: object
+      required: [cooperativaId, compradorId, items]
+      properties:
+        cooperativaId: { type: integer, minimum: 1 }
+        compradorId:
+          type: integer
+          minimum: 1
+          description: Temporal hasta que haya login; después sale de la sesión.
+        items:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: object
+            required: [productoId, cantidad]
+            properties:
+              productoId: { type: integer, minimum: 1, description: Sin repetidos dentro del pedido }
+              cantidad: { type: integer, minimum: 1, maximum: 999 }
+    LineaPedido:
+      type: object
+      properties:
+        productoId: { type: integer }
+        nombre: { type: string }
+        cantidad: { type: integer }
+        precioUnitarioCentavos: { type: integer }
+        subtotalCentavos: { type: integer }
+    Pedido:
+      type: object
+      properties:
+        id: { type: integer }
+        cooperativaId: { type: integer }
+        compradorId: { type: integer }
+        estado: { type: string, enum: [recibido, preparado, entregado] }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/LineaPedido' }
+        totalCentavos: { type: integer }
