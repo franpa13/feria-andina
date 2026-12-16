@@ -2,7 +2,7 @@
 
 ## Tests
 
-- **Regla elegida:** stock y total del pedido (`api/src/services/reglasPedido.ts` → `armarPedido`). Para poder probarla primero implementé `POST /api/pedidos` (commit `0f78c1d`): valida el body, bloquea los productos con `FOR UPDATE`, controla stock, calcula el total en el servidor y descuenta el stock en una sola transacción.
+- **Regla elegida:** stock y total del pedido (`api/src/services/reglasPedido.ts` → `armarPedido`). Para poder probarla primero implementé `POST /api/pedidos` (commit `3b750b2`): valida el body, bloquea los productos con `FOR UPDATE`, controla stock, calcula el total en el servidor y descuenta el stock en una sola transacción.
 - **Casos borde de la IA (✅ validados / ❌ descartados):**
   - ✅ Pedir exactamente el stock disponible → se permite (límite).
   - ✅ Pedir stock + 1 → 409 (límite).
@@ -14,14 +14,14 @@
   - ❌ "Cantidad negativa en `armarPedido`": no aplica a la función pura, eso lo frena la validación antes (está cubierto con `cantidad: 0` en el test de 400).
   - ➕ Sumado por mí: producto repetido en el mismo pedido → 400 (si no, se saltea el control de stock sumando cantidades en dos líneas).
 - **Integración (`api/test/pedidos.test.ts`, Supertest + PGlite real):** 201 válido (ignora el `totalCentavos` que manda el cliente), 400 inválido, 409 sin stock con rollback, 404 cooperativa y comprador inexistentes, JSON mal formado.
-- **Qué mostró la cobertura (`npm run test:cobertura -w api`):** al principio no estaban probados los ítems repetidos, un ítem que no es objeto y el comprador inexistente (líneas 35-41 de `pedidos.validation.ts` y 23 de `pedidos.service.ts`). Sumé esos tests (commit `c508151`). Queda sin cubrir `db/index.ts` en su rama de PostgreSQL real (`crearDbPostgres`) y `seed.ts`: los tests usan PGlite y no corren el seed.
+- **Qué mostró la cobertura (`npm run test:cobertura -w api`):** al principio no estaban probados los ítems repetidos, un ítem que no es objeto y el comprador inexistente (líneas 35-41 de `pedidos.validation.ts` y 23 de `pedidos.service.ts`). Sumé esos tests (commit `27050b2`). Queda sin cubrir `db/index.ts` en su rama de PostgreSQL real (`crearDbPostgres`) y `seed.ts`: los tests usan PGlite y no corren el seed.
 
 ## Refactors
 
 | Smell | Archivo | Commit |
 |---|---|---|
-| Código duplicado: la validación de "entero positivo" estaba escrita dos veces y distinta (regex en productos, `Number.isSafeInteger` en pedidos) | `api/src/validations/productos.validation.ts`, `pedidos.validation.ts` → `validations/comunes.ts` | `4fc0bda` |
-| Responsabilidades mezcladas: `app.ts` armaba la app y además tenía la lógica de `/salud` inline, distinto al resto de las rutas | `api/src/app.ts` → `routes/salud.routes.ts` | `10f0e1b` |
+| Código duplicado: la validación de "entero positivo" estaba escrita dos veces y distinta (regex en productos, `Number.isSafeInteger` en pedidos) | `api/src/validations/productos.validation.ts`, `pedidos.validation.ts` → `validations/comunes.ts` | `5b65225` |
+| Responsabilidades mezcladas: `app.ts` armaba la app y además tenía la lógica de `/salud` inline, distinto al resto de las rutas | `api/src/app.ts` → `routes/salud.routes.ts` | `e304254` |
 
 Los dos con `npm test` en verde antes y después.
 
@@ -37,7 +37,7 @@ Trabajo solo, así que revisé con IA mi PR del catálogo del Módulo 3.
 | "El thunk se aborta en el cleanup del `useEffect`: con `StrictMode` en desarrollo se va a ver un pedido cancelado en la pestaña Network." | 🟢 correcto | Es el comportamiento esperado de StrictMode y el `rejected` ignora los abortos, así que no muestra error. |
 | "Falta `aria-live` en el mensaje de carga." | 🟡 discutible | Suma accesibilidad, pero el error ya usa `role="alert"`. Lo anoto para después. |
 
-- **Mi observación:** la API pagina de a 20 pero el front nunca pide la página 2: `Catalogo` no tiene controles de paginación, así que una cooperativa con más de 20 productos muestra solo los primeros. La IA no lo marcó porque revisó cada archivo por separado.
+- **Mi observación:** si el catálogo falla (por ejemplo, la API está caída), `Catalogo` muestra el error pero no hay forma de reintentar sin recargar toda la página. La IA revisó que el error se muestre, pero no qué puede hacer la persona después. Hace falta un botón «Reintentar» que vuelva a despachar `cargarProductos`.
 
 ## Seguridad
 
@@ -47,4 +47,4 @@ Trabajo solo, así que revisé con IA mi PR del catálogo del Módulo 3.
   - A05 Injection: todas las consultas son parametrizadas; los `IN (...)` de pedidos se arman con marcadores `$n`, nunca con valores.
   - A02 Security Misconfiguration: la API no mandaba ninguna cabecera de seguridad. **Esta es la que corregí.**
 - **Vulnerabilidad corregida:** faltaban `X-Content-Type-Options`, `X-Frame-Options`/`frame-ancestors` (clickjacking), `Referrer-Policy` y `Content-Security-Policy`, y las respuestas de la API (stock, pedidos) se podían cachear. Lo resolví con el middleware `cabecerasSeguridad` y `sinCache`, sin sumar `helmet` (categoría OWASP: **A02:2025 Security Misconfiguration**).
-- **Test que lo demuestra:** `api/test/seguridad.test.ts`. Lo commiteé primero en rojo (`8ab21c0`, 2 tests fallando) y después el fix (`dba3877`), con los 28 tests de la API en verde.
+- **Test que lo demuestra:** `api/test/seguridad.test.ts`. Lo commiteé primero en rojo (`f5b0c8f`, 2 tests fallando) y después el fix (`d93925e`), con los 28 tests de la API en verde.
